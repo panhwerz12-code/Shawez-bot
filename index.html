@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shawez Bot</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#171a45">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#171a45;color:#eef0ff;font:15px Sora,system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:420px;margin:auto;padding:20px;text-align:center}
+h1{margin:4px 0 18px;font-weight:800;text-align:left}
+.row{display:flex;gap:10px}
+select,input,button{font:inherit;width:100%;border-radius:12px;border:1px solid #444a94;background:#232760;color:inherit;padding:13px}
+#orb{--c:#ffc247;--ring:#444a94;width:250px;height:250px;margin:26px auto;border-radius:50%;background:var(--ring);display:grid;place-items:center}
+#orb div{width:218px;height:218px;border-radius:50%;background:#171a45;display:grid;place-content:center;color:var(--c)}
+#dir{font-size:46px;font-weight:800}
+#go{background:#7c6cff;border:0;font-weight:800;font-size:18px;padding:17px}
+button:disabled{opacity:.5}
+p{line-height:1.5}small,summary{color:#b4b8e6}
+ul{list-style:none;padding:0;text-align:left}li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #2d3274}
+details{margin-top:18px}
+</style></head><body><main>
+<h1>Shawez Bot</h1>
+<div class="row"><select id="pair" aria-label="Pair"></select><select id="tf" aria-label="Timeframe"><option value="1">1 min</option><option value="5">5 min</option></select></div>
+<div id="orb"><div><span id="dir">Ready</span><span id="sub">Button dabayein</span></div></div>
+<button id="go">Signal generate karein</button>
+<p id="info" aria-live="polite"></p>
+<button id="inst" hidden>App install karein</button>
+<details><summary>50 strategies ki raay</summary><ul id="list"></ul></details>
+<details><summary>Forex ke liye free API key</summary><p><small>twelvedata.com par free account banayein, key yahan paste karein.</small></p><input id="key" placeholder="API key"></details>
+<p><small>Sirf real market pairs, OTC nahi. Koi signal pakka nahi hota.</small></p>
+</main><script src="app.js"></script></body></html>
