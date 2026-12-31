@@ -38,50 +38,104 @@ add('Tweezer',i=>Math.abs(L[i]-L[i-1])<rng(i)*.1&&body(i-1)<0&&body(i)>0?1:Math.
 [[5,20],[10,30]].forEach(([a,b])=>add(`SMA ${a}/${b} cross`,i=>sg(S(a,i)-S(b,i))));
 [20,40].forEach(n=>add(`Support / Resistance ${n}`,i=>{const s=LL(n,i-1),r=HH(n,i-1);return L[i]<=s&&C[i]>s&&body(i)>0?1:H[i]>=r&&C[i]<r&&body(i)<0?-1:0}));
 
-function judge(i){const v=Z.map(z=>z[1](i)),u=v.filter(x=>x>0).length,d=v.filter(x=>x<0).length,s=Math.max(u,d)/(u+d||1);return{v,u,d,s,dir:u+d>=20&&s>=.68?sg(u-d):0}}
-function test(){let n=0,w=0;for(let i=100;i<C.length-1;i++){const r=judge(i),m=sg(C[i+1]-C[i]);if(r.dir&&m){n++;if(m===r.dir)w++}}return[n,w]}
-
-['BTC/USDT','ETH/USDT','EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','EUR/JPY','GBP/JPY','EUR/GBP'].forEach(p=>$('pair').add(new Option(p)));
+function analyse(rows){
+ cache={};[,O,H,L,C]=[0,1,2,3,4].map(k=>rows.map(r=>r[k]));
+ const n=C.length,V=[],W=Z.map(()=>0),T=Z.map(()=>0);let won=0,tot=0,r;
+ const learn=(i,s)=>{const m=sg(C[i+1]-C[i]);V[i].forEach((x,k)=>{if(x&&m){W[k]+=s*x*m;T[k]+=s}})};
+ for(let i=60;i<n;i++){
+  V[i]=Z.map(z=>z[1](i));
+  if(i>60)learn(i-1,1); if(i>260)learn(i-201,-1);
+  if(i<160)continue;
+  let s=0,a=0;V[i].forEach((x,k)=>{const w=W[k]/(T[k]+20);s+=w*x;a+=Math.abs(w*x)});
+  const dir=sg(s),ok=a&&Math.abs(s)/a>=.12&&(sg(E(9)[i]-E(21)[i])===dir||sg(C[i]-O[i])===dir);
+  r={dir:ok?dir:0};
+  if(i<n-1){const m=sg(C[i+1]-C[i]);if(r.dir&&m){tot++;if(m===dir)won++}}
+ }
+ const avg=k=>mean(H.slice(-k).map((h,j)=>h-L[n-k+j]));
+ return{dir:avg(10)<.3*avg(100)?0:r.dir,tot,pct:tot?Math.round(100*won/tot):0};
+}
+//UI
+const FX='EUR/USD GBP/USD USD/JPY AUD/USD USD/CAD EUR/JPY GBP/JPY EUR/GBP USD/CHF AUD/JPY NZD/USD EUR/AUD'.split(' ');
+const CR='BTC ETH BNB SOL XRP DOGE'.split(' ').map(x=>x+'/USDT');
+FX.concat(CR).forEach(p=>$('pair').add(new Option(p)));
 try{$('key').value=localStorage.key_td||''}catch(e){}
+if(!$('key').value)$('pair').value='BTC/USDT';
 $('key').onchange=()=>{try{localStorage.key_td=$('key').value.trim()}catch(e){}};
-
-async function load(p,tf){
+const mem={};
+async function load(p,tf,fresh){
+ const id=p+tf;if(!fresh&&mem[id]&&Date.now()-mem[id][0]<30000)return mem[id][1];
  let rows;
  if(p.endsWith('USDT')){
   const r=await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${p.replace('/','')}&interval=${tf}m&limit=600`);
   if(!r.ok)throw Error('Data nahi mila');
   rows=(await r.json()).map(a=>a.slice(0,5).map(Number));
  }else{
-  const k=$('key').value.trim();if(!k)throw Error('Neeche free API key daalein');
+  const k=$('key').value.trim();if(!k)throw Error('Forex ke liye API key daalein');
   const j=await(await fetch(`https://api.twelvedata.com/time_series?symbol=${p}&interval=${tf}min&outputsize=600&timezone=UTC&apikey=${encodeURIComponent(k)}`)).json();
   if(!j.values)throw Error(j.message||'Data nahi mila');
   rows=j.values.reverse().map(x=>[Date.parse(x.datetime.replace(' ','T')+'Z'),+x.open,+x.high,+x.low,+x.close]);
  }
- return rows.filter(r=>r[0]+tf*60000<=Date.now());
+ mem[id]=[Date.now(),rows];return rows;
 }
-function show(dir,sub,u,d,label){
- const o=$('orb');o.style.setProperty('--c',dir>0?'#2ee6a6':dir<0?'#ff5c77':'#ffc247');
- o.style.setProperty('--ring',u+d?`conic-gradient(#2ee6a6 ${100*u/(u+d)}%,#ff5c77 0)`:'#444a94');
- $('dir').textContent=label||(dir>0?'UP ▲':dir<0?'DOWN ▼':'WAIT');$('sub').textContent=sub;
+let trade=null,checking=false,last=0,ac,hist=[];
+try{hist=JSON.parse(localStorage.hist||'[]')}catch(e){}
+const drawHist=()=>$('hist').innerHTML=hist.map(x=>`<li>${x[0]}<span>${x[1]}</span></li>`).join('');drawHist();
+const save=(a,b)=>{hist=[[a,b],...hist].slice(0,20);drawHist();try{localStorage.hist=JSON.stringify(hist)}catch(e){}};
+function beep(){navigator.vibrate&&navigator.vibrate(300);if(!ac)return;const o=ac.createOscillator();o.frequency.value=880;o.connect(ac.destination);o.start();o.stop(ac.currentTime+.3)}
+function show(d,sub,label){const c=d>0?'#2ee6a6':d<0?'#ff5c77':'#ffc247';$('orb').style.setProperty('--c',c);$('orb').style.setProperty('--ring',d?c:'#444a94');$('dir').textContent=label||(d>0?'UP ▲':d<0?'DOWN ▼':'WAIT');$('sub').textContent=sub}
+const lock=b=>['go','scan','pair','tf'].forEach(i=>$(i).disabled=b);
+const hm=t=>new Date(t).toLocaleTimeString();
+async function scan(){
+ const tf=+$('tf').value,ms=tf*60000,out=[];$('best').textContent='Pairs check ho rahe hain...';
+ for(const p of($('key').value.trim()?FX.slice(0,6):[]).concat(CR))try{
+  const d=await load(p,tf);if(d.at(-1)[0]<Date.now()-2*ms)continue;
+  const r=analyse(d);if(r.dir&&r.tot>=30)out.push([p,r.pct])}catch(e){}
+ out.sort((a,b)=>b[1]-a[1]);
+ $('best').innerHTML=out.slice(0,3).map(x=>`<button data-p="${x[0]}">${x[0]}: pichla ${x[1]}% sahi${x[1]<55?' (kamzor)':''}</button>`).join('')||'Abhi koi pair theek nahi.';
 }
-$('go').onclick=async()=>{
- const els=[$('go'),$('pair'),$('tf')];els.forEach(e=>e.disabled=true);
- const p=$('pair').value,tf=+$('tf').value,ms=tf*60000;
- $('info').textContent='';$('list').innerHTML='';
+async function signal(step){
+ const p=$('pair').value,tf=+$('tf').value,ms=tf*60000;lock(true);$('info').textContent='';
  try{
-  if(Date.now()%ms>ms*.2){const end=Math.ceil(Date.now()/ms)*ms+4000;while(Date.now()<end){show(0,'Agli candle: '+Math.ceil((end-Date.now())/1000)+'s',0,0);await new Promise(r=>setTimeout(r,500))}}
-  show(0,'Check ho raha hai',0,0,'...');
-  const rows=await load(p,tf);
-  if(rows.length<150||rows.at(-1)[0]<Math.floor(Date.now()/ms)*ms-ms){show(0,'Signal ka wait karein',0,0);$('info').textContent='Data purana hai ya market band hai.';return}
-  cache={};[,O,H,L,C]=[0,1,2,3,4].map(k=>rows.map(r=>r[k]));
-  const r=judge(C.length-1),[n,w]=test(),pct=n?Math.round(100*w/n):0;
-  show(r.dir,r.dir?p+', '+tf+' min':'Signal ka wait karein',r.u,r.d);
-  $('info').innerHTML=`<b>${p}</b> at ${new Date().toLocaleTimeString()}<br>UP ${r.u}, DOWN ${r.d}, khamosh ${50-r.u-r.d}<br>Pichla test: ${n} signals mein ${pct}% sahi${n<30||pct<55?'<br><b style="color:#ffc247">Abhi is pair par bharosa na karein</b>':''}`;
-  $('list').innerHTML=Z.map((z,i)=>`<li>${z[0]}<span>${r.v[i]>0?'UP':r.v[i]<0?'DOWN':'-'}</span></li>`).join('');
-  if(r.dir&&navigator.vibrate)navigator.vibrate(200);
- }catch(e){show(0,'Dobara try karein',0,0);$('info').textContent=e.message}
- finally{els.forEach(e=>e.disabled=false)}
-};
+  let entry=Math.floor(Date.now()/ms)*ms;
+  if(!step){entry+=ms;if(entry-Date.now()<20000)entry+=ms;
+   while(Date.now()<entry-10000){show(0,'Candle confirm ho rahi hai',Math.ceil((entry-10000-Date.now())/1000)+'s');await new Promise(r=>setTimeout(r,250))}}
+  show(0,'Analysis','...');
+  const d=(await load(p,tf,true)).filter(r=>r[0]<entry);
+  if(d.length<250||d.at(-1)[0]<entry-ms)throw Error('Data late ya market band');
+  const r=analyse(d);
+  if(!r.dir){show(0,step?'MTG mat lagayein':'Yeh pair abhi kharab hai');lock(false);if(!step){$('info').textContent='Neeche se dusra pair chunein.';await scan()}return}
+  let a=+$('amt').value||1;const q=(+$('pay').value||85)/100;if(step)a*=(1+q)/q;
+  trade={p,tf,entry,dir:r.dir,step};show(r.dir,'Confirmed');
+  $('info').innerHTML=`${step?'<b>MTG: abhi lagayein</b><br>':''}<b>${p}</b>, ${tf} min, entry ${hm(entry)}<br>Raqam: $${a.toFixed(2)}<br>Pichla test: ${r.tot} signals mein ${r.pct}% sahi${r.pct<55?'<br><b style="color:#ffc247">Kamzor: sirf demo par lein</b>':''}`;
+  beep();
+ }catch(e){show(0,e.message,'Ruko');lock(false)}
+}
+setInterval(async()=>{
+ $('stop').hidden=!trade;if(!trade||checking)return;
+ const t=trade,ms=t.tf*60000,now=Date.now(),end=t.entry+ms;
+ if(now<t.entry){$('sub').textContent='Entry '+Math.ceil((t.entry-now)/1000)+'s baad';return}
+ if(now<end+3000){$('sub').textContent='Trade chal rahi hai '+Math.max(0,Math.ceil((end-now)/1000))+'s';return}
+ if(now-last<8000)return;last=now;checking=true;
+ try{
+  const c=(await load(t.p,t.tf,true)).find(r=>r[0]===t.entry);
+  if(c&&trade===t){
+   const m=sg(c[4]-c[1]),res=!m?'BARABAR':m===t.dir?'WIN':'LOSS';
+   trade=null;save(`${t.p} ${hm(t.entry)}${t.step?' MTG':''}`,res);
+   show(res==='WIN'?1:res==='LOSS'?-1:0,'Result',res);lock(false);beep();
+   if(res==='LOSS'){
+    if(t.step)$('info').textContent='MTG bhi loss. Raqam aur na barhayein, abhi ruk jayein.';
+    else if(Date.now()-end<20000){$('pair').value=t.p;$('tf').value=t.tf;await signal(1)}
+    else $('info').textContent='MTG ka waqt nikal gaya. Naya signal lein.';
+   }
+  }
+ }catch(e){$('info').textContent=e.message}
+ checking=false;
+},500);
+const wake=()=>{try{ac=ac||new AudioContext();ac.resume();navigator.wakeLock?.request('screen').catch(()=>{})}catch(e){}};
+$('go').onclick=()=>{wake();$('best').textContent='';signal(0)};
+$('scan').onclick=async()=>{lock(true);await scan();lock(false)};
+$('best').onclick=e=>{const p=e.target.dataset.p;if(p&&!$('pair').disabled)$('pair').value=p};
+$('stop').onclick=()=>{trade=null;lock(false);show(0,'Cancel ho gayi','Ready')};
 let ev;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('inst').hidden=false});
 $('inst').onclick=()=>{ev.prompt();$('inst').hidden=true};
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');

@@ -17,14 +17,17 @@ button:disabled{opacity:.5}
 p{line-height:1.5}small,summary{color:#b4b8e6}
 ul{list-style:none;padding:0;text-align:left}li{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #2d3274}
 details{margin-top:18px}
-</style></head><body><main>
+#best button,#stop{margin-top:8px}</style></head><body><main>
 <h1>Shawez Bot</h1>
-<div class="row"><select id="pair" aria-label="Pair"></select><select id="tf" aria-label="Timeframe"><option value="1">1 min</option><option value="5">5 min</option></select></div>
+<div class="row"><select id="pair" aria-label="Pair"></select><select id="tf" aria-label="Time"><option value="1">1 min</option><option value="5">5 min</option></select></div>
 <div id="orb"><div><span id="dir">Ready</span><span id="sub">Button dabayein</span></div></div>
 <button id="go">Signal generate karein</button>
+<button id="stop" hidden>Trade nahi li, cancel karein</button>
 <p id="info" aria-live="polite"></p>
+<button id="scan">Best pair batao</button><div id="best"></div>
+<p><small>Trade raqam $ aur payout %</small></p><div class="row"><input id="amt" type="number" value="1" aria-label="Raqam"><input id="pay" type="number" value="85" aria-label="Payout"></div>
 <button id="inst" hidden>App install karein</button>
-<details><summary>50 strategies ki raay</summary><ul id="list"></ul></details>
-<details><summary>Forex ke liye free API key</summary><p><small>twelvedata.com par free account banayein, key yahan paste karein.</small></p><input id="key" placeholder="API key"></details>
-<p><small>Sirf real market pairs, OTC nahi. Koi signal pakka nahi hota.</small></p>
-</main><script src="app.js"></script></body></html>
+<details open><summary>Forex API key (twelvedata.com)</summary><input id="key" placeholder="API key"></details>
+<details><summary>History</summary><ul id="hist"></ul></details>
+<p><small>Sirf Quotex ke live pairs, OTC nahi. Result Quotex mein bhi check karein.</small></p>
+</main><script src="app.js?v=3"></script></body></html>
